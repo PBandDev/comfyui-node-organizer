@@ -16,7 +16,7 @@ on:
 jobs:
   test:
     name: Test before publish
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
     steps:
       - name: Check out code
