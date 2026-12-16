@@ -27,6 +27,44 @@ Use any of these entry points:
 - Use `Extensions > Node Organizer`
 - Press `Shift+O`
 
+## Command line
+
+Organize a saved workflow with [npx](https://docs.npmjs.com/cli/commands/npx/) without starting [ComfyUI](https://github.com/Comfy-Org/ComfyUI).
+
+```sh
+npx comfyui-node-organizer workflow.json
+```
+
+The command creates `workflow.organized.json` beside the original and prints its path.
+Choose a different destination with `-o` or `--output`. Existing files are never overwritten.
+
+```sh
+npx comfyui-node-organizer workflow.json -o arranged.json
+```
+
+Use a workflow saved from the editor. API prompts lack canvas geometry.
+By default, the command organizes the top-level canvas using the default layout
+settings and group layout tokens. Widget values and connections stay unchanged.
+
+### Organize a selection
+
+Run `--list` to print group and subgraph IDs as JSON without writing a file.
+Use the IDs exactly as listed, including `index:0` style IDs for groups without a saved ID.
+
+```sh
+npx comfyui-node-organizer workflow.json --list
+npx comfyui-node-organizer workflow.json --group 4 --group 7 -o groups.json
+npx comfyui-node-organizer workflow.json --subgraph "<id>" -o subgraph.json
+npx comfyui-node-organizer workflow.json --subgraph "<id>" --group 4 -o inner.json
+```
+
+- Repeat `--group` to select multiple groups. Each selected root keeps its top-left
+  corner and includes its descendants. Allow space for groups to grow as surrounding
+  items stay fixed.
+- `--subgraph` targets one definition shared by every instance. Combine it with
+  `--group` to limit changes to groups inside that definition.
+- If any requested ID is missing, the command exits with an error and writes nothing.
+
 ## Group Layout Tokens
 
 Add tokens to group titles to control how nodes are arranged:

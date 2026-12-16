@@ -43,7 +43,7 @@ jobs:
 
   e2e-tests:
     name: E2E Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: unit-tests
     steps:
       - name: Check out code
@@ -74,7 +74,7 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install Playwright browsers
-        run: pnpx playwright install chromium --with-deps
+        run: pnpm exec playwright install chromium --with-deps
 
       - name: Install uv
         uses: astral-sh/setup-uv@v6

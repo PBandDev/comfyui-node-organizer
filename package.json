@@ -3,6 +3,9 @@
   "version": "2.1.1",
   "description": "ComfyUI extension to organize nodes",
   "type": "module",
+  "bin": {
+    "comfyui-node-organizer": "lib/cli.js"
+  },
   "main": "./lib/core.js",
   "module": "./lib/core.js",
   "types": "./lib/core.d.ts",
@@ -44,6 +47,9 @@
   "author": "PBandDev",
   "license": "AGPL-3.0",
   "packageManager": "pnpm@10.17.1",
+  "dependencies": {
+    "jsonc-parser": "3.3.1"
+  },
   "devDependencies": {
     "@comfyorg/comfyui-frontend-types": "^1.32.1",
     "typescript": "^5.9.3",

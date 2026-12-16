@@ -11,9 +11,9 @@ describe("vite library build config", () => {
       throw new Error("expected Vite library mode to be configured");
     }
 
-    expect(libBuild.entry).toBe(
-      fileURLToPath(new URL("../../src/core.ts", import.meta.url)),
-    );
+    expect(libBuild.entry).toMatchObject({
+      core: fileURLToPath(new URL("../../src/core.ts", import.meta.url)),
+    });
     expect(libConfig.build?.outDir).toBe("lib");
   });
 });
