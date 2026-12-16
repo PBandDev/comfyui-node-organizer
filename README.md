@@ -27,6 +27,26 @@ Use any of these entry points:
 - Use `Extensions > Node Organizer`
 - Press `Shift+O`
 
+## Command line
+
+Organize a saved workflow with [npx](https://docs.npmjs.com/cli/commands/npx/) without starting [ComfyUI](https://github.com/Comfy-Org/ComfyUI).
+
+```sh
+npx comfyui-node-organizer workflow.json
+```
+
+The command creates `workflow.organized.json` beside the original and prints its path.
+Choose a different destination with `-o` or `--output`. Existing files are never overwritten.
+
+```sh
+npx comfyui-node-organizer workflow.json -o arranged.json
+```
+
+Use a workflow saved from the editor. API prompts lack canvas geometry.
+The command uses the default layout settings and honors group layout tokens.
+It updates only top-level node positions and group bounds. Subgraph definitions,
+widget values, and connections stay unchanged.
+
 ## Group Layout Tokens
 
 Add tokens to group titles to control how nodes are arranged:

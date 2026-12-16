@@ -23,6 +23,9 @@ importers:
       fast-check:
         specifier: ^4.6.0
         version: 4.6.0
+      jsonc-parser:
+        specifier: 3.3.1
+        version: 3.3.1
       tsx:
         specifier: ^4.21.0
         version: 4.21.0
@@ -524,6 +527,9 @@ packages:
 
   js-tokens@9.0.1:
     resolution: {integrity: sha512-mxa9E9ITFOt0ban3j6L5MpjwegGz6lBQmM1IJkWeBZGcMxto50+eWdjC/52xDbS2vy0k7vIMK0Fe2wfL9OQSpQ==}
+
+  jsonc-parser@3.3.1:
+    resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -1126,6 +1132,8 @@ snapshots:
       istanbul-lib-report: 3.0.1
 
   js-tokens@9.0.1: {}
+
+  jsonc-parser@3.3.1: {}
 
   magic-string@0.30.21:
     dependencies:
