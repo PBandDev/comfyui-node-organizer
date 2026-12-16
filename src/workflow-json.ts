@@ -6,7 +6,13 @@ import {
   type Node,
   type ParseError,
 } from "jsonc-parser";
-import { inferGroupMembership, normalizeWorkflowGeometry } from "./core";
+import {
+  inferGroupMembership,
+  normalizeWorkflowGeometry,
+  type WorkflowGroup,
+  type WorkflowNode,
+  type WorkflowRect,
+} from "./core";
 
 interface Coordinate {
   offset: number;
@@ -43,11 +49,114 @@ function coordinates(item: Node, key: string, count: number): Coordinate[] {
   });
 }
 
-export function organizeWorkflow(source: string): string {
+function parseWorkflow(source: string): Node {
   const errors: ParseError[] = [];
   // A space keeps offsets aligned with the original file when it starts with a BOM.
   const root = parseTree(source.replace(/^\uFEFF/, " "), errors, { disallowComments: true });
   if (!root || errors.length) throw new Error("Invalid workflow JSON");
+  items(root, "nodes");
+  return root;
+}
+
+function targets(root: Node, key: "groups" | "subgraphs") {
+  const seen = new Set<string>();
+  return items(root, key).map((node, index) => {
+    const field = find(node, ["id"]);
+    const target = field ? id(field) : `index:${index}`;
+    if (!target || seen.has(target)) throw new Error(`Missing or duplicate ID in ${key}: ${target}`);
+    seen.add(target);
+    return { node, id: target };
+  });
+}
+
+function subgraphs(root: Node) {
+  const definitions = find(root, ["definitions"]);
+  return definitions ? targets(definitions, "subgraphs") : [];
+}
+
+export function listTargets(source: string) {
+  const root = parseWorkflow(source);
+  const groups = (graph: Node) => targets(graph, "groups").map(({ node, id }) => ({
+    id,
+    title: String(find(node, ["title"])?.value ?? ""),
+  }));
+  return {
+    groups: groups(root),
+    subgraphs: subgraphs(root).map(({ node, id }) => ({
+      id,
+      name: String(find(node, ["name"])?.value ?? ""),
+      groups: groups(node),
+    })),
+  };
+}
+
+type LayoutInput = Parameters<typeof normalizeWorkflowGeometry>[0];
+
+function layoutSelection(
+  input: LayoutInput,
+  selected: string[],
+  bounds: ReadonlyMap<string, WorkflowRect>,
+) {
+  if (!selected.length) return normalizeWorkflowGeometry(input);
+
+  const requested = new Set(selected);
+  for (const id of requested) {
+    if (!bounds.has(id)) throw new Error(`Unknown group ID: ${id}`);
+  }
+
+  // Each selected root keeps its original anchor, even when a child is also selected.
+  const parents = new Map<string, string>();
+  for (const group of input.groups) {
+    for (const child of group.childGroupIds) parents.set(child, group.id);
+  }
+  const subtrees = new Map<string, WorkflowGroup[]>();
+  for (const group of input.groups) {
+    const seen = new Set<string>();
+    let current: string | undefined = group.id;
+    let rootId: string | undefined;
+    while (current !== undefined) {
+      if (seen.has(current)) throw new Error("Ambiguous group hierarchy");
+      seen.add(current);
+      if (requested.has(current)) rootId = current;
+      current = parents.get(current);
+    }
+    if (rootId === undefined) continue;
+    const subtree = subtrees.get(rootId) ?? [];
+    subtree.push(group);
+    subtrees.set(rootId, subtree);
+  }
+
+  const nodes: WorkflowRect[] = [];
+  const resized: WorkflowRect[] = [];
+  for (const [id, subtree] of subtrees) {
+    const members = new Set(subtree.flatMap((group) => group.memberIds));
+    if (!members.size) continue;
+    const layout = normalizeWorkflowGeometry({
+      groups: subtree,
+      nodes: input.nodes.filter((node) => members.has(node.id)),
+      edges: input.edges.filter(({ source, target }) => members.has(source) && members.has(target)),
+    });
+    const root = layout.groups.find((group) => group.id === id);
+    const anchor = bounds.get(id);
+    if (!root || !anchor) throw new Error(`Could not lay out group: ${id}`);
+    const translate = (rect: WorkflowRect) => ({
+      ...rect,
+      x: anchor.x + (rect.x - root.x),
+      y: anchor.y + (rect.y - root.y),
+    });
+    nodes.push(...layout.nodes.map(translate));
+    resized.push(...layout.groups.map(translate));
+  }
+  return { nodes, groups: resized };
+}
+
+export function organizeWorkflow(source: string, selected: string[] = [], subgraph?: string): string {
+  let root = parseWorkflow(source);
+  if (subgraph !== undefined) {
+    const target = subgraphs(root).find(({ id }) => id === subgraph);
+    if (!target) throw new Error(`Unknown subgraph ID: ${subgraph}`);
+    root = target.node;
+  }
 
   const positions = new Map<string, Coordinate[]>();
   const nodes = items(root, "nodes").map((node) => {
@@ -69,24 +178,42 @@ export function organizeWorkflow(source: string): string {
     target: id(find(link, [link.type === "array" ? 3 : "target_id"])),
   }));
 
-  // Group IDs are optional in saved workflows. Use local indices for layout.
-  const groups = items(root, "groups").map((group, index) => {
-    const bounds = coordinates(group, "bounding", 4);
+  const groups = targets(root, "groups").map(({ node, id }) => {
+    const bounds = coordinates(node, "bounding", 4);
     const [x, y, width, height] = bounds.map((part) => part.value);
-    const title = String(find(group, ["title"])?.value ?? "");
-    return { id: String(index), x, y, width, height, title, bounds };
+    const title = String(find(node, ["title"])?.value ?? "");
+    return { id, x, y, width, height, title, bounds };
   });
+  const byId = new Map(groups.map((group) => [group.id, group]));
   const memberships = inferGroupMembership(nodes, groups);
-  const layout = normalizeWorkflowGeometry({
-    nodes,
+  // Boundary nodes participate in layout but never belong to a group.
+  const layoutNodes: WorkflowNode[] = [...nodes];
+  if (subgraph !== undefined && !selected.length) {
+    for (const key of ["inputNode", "outputNode"] as const) {
+      const boundary = find(root, [key]);
+      if (!boundary) continue;
+      const nodeId = id(find(boundary, ["id"]));
+      if (positions.has(nodeId)) throw new Error(`Duplicate node ID: ${nodeId}`);
+      const bounds = coordinates(boundary, "bounding", 4);
+      positions.set(nodeId, bounds.slice(0, 2));
+      layoutNodes.push({
+        id: nodeId,
+        width: bounds[2].value,
+        height: bounds[3].value,
+        kind: key === "inputNode" ? "subgraph-input" : "subgraph-output",
+      });
+    }
+  }
+  const layout = layoutSelection({
+    nodes: layoutNodes,
     edges,
-    groups: memberships.map(({ groupId, nodeIds, childGroupIds }) => ({
+    groups: memberships.map(({ groupId, nodeIds, childGroupIds }, index) => ({
       id: groupId,
-      title: groups[Number(groupId)].title,
+      title: groups[index].title,
       memberIds: nodeIds,
       childGroupIds,
     })),
-  });
+  }, selected, byId);
 
   // Replace only coordinate literals. Serializing the whole graph can round 64-bit seeds.
   const edits: Edit[] = [];
@@ -101,7 +228,8 @@ export function organizeWorkflow(source: string): string {
     if (pos) replace(pos, [node.x, node.y]);
   }
   for (const group of layout.groups) {
-    replace(groups[Number(group.id)].bounds, [group.x, group.y, group.width, group.height]);
+    const original = byId.get(group.id);
+    if (original) replace(original.bounds, [group.x, group.y, group.width, group.height]);
   }
   return applyEdits(source, edits);
 }

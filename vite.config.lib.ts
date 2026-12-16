@@ -4,7 +4,6 @@ import { defineConfig } from "vite";
 export default defineConfig({
   build: {
     emptyOutDir: true,
-    license: { fileName: "THIRD_PARTY_LICENSES.md" },
     lib: {
       entry: {
         core: fileURLToPath(new URL("./src/core.ts", import.meta.url)),
@@ -15,7 +14,7 @@ export default defineConfig({
     },
     outDir: "lib",
     rollupOptions: {
-      external: /^node:/,
+      external: [/^node:/, "jsonc-parser"],
       output: {
         banner: (chunk) => chunk.name === "cli" ? "#!/usr/bin/env node" : "",
       },

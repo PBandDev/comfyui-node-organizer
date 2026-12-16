@@ -47,6 +47,9 @@
   "author": "PBandDev",
   "license": "AGPL-3.0",
   "packageManager": "pnpm@10.17.1",
+  "dependencies": {
+    "jsonc-parser": "3.3.1"
+  },
   "devDependencies": {
     "@comfyorg/comfyui-frontend-types": "^1.32.1",
     "typescript": "^5.9.3",
@@ -55,7 +58,6 @@
     "@types/node": "^24.10.0",
     "@vitest/coverage-v8": "^4.0.16",
     "fast-check": "^4.6.0",
-    "jsonc-parser": "3.3.1",
     "tsx": "^4.21.0",
     "vitest": "^4.0.16"
   }
